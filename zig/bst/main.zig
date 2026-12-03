@@ -1,4 +1,9 @@
 const std = @import("std");
+
+// i know this not the best bst implemetation, but im learning, so don't
+// know much about this language idoms,
+// as time passes may be i will wirte idomatic zig verison of this bst
+
 fn Bst(comptime T: type) type {
     return struct {
         const Node = struct {
@@ -17,7 +22,7 @@ fn Bst(comptime T: type) type {
 
             fn deinit(self: ?*Node, allocator: std.mem.Allocator) void { // post order travesal
                 // free a single node.
-                allocator.destroy(self);
+                allocator.destroy(self.?);
             }
         };
 
@@ -36,15 +41,16 @@ fn Bst(comptime T: type) type {
             const node = Node.init(self.allocator, data) catch null;
             return (node);
         }
-        fn insertNode(self: Self, node: ?*Node) void {
+
+        fn insertNode(self: *Self, node: ?*Node) void {
             if (node == null) {
                 return;
             }
-
-            // root is never going to be null, because we put value in root with init function
-            var temp_node: ?*Node = self.root; // do it form here
-
-            //            std.process.exit(0);
+            if (self.root == null) {
+                self.root = node;
+                return;
+            }
+            var temp_node: ?*Node = self.root;
             while (temp_node != null) {
                 if (temp_node.?.data > node.?.data and temp_node.?.left == null) {
                     temp_node.?.left = node;
@@ -65,22 +71,66 @@ fn Bst(comptime T: type) type {
             }
         }
 
-        fn deinit(self: Self, root: ?*Node) void {
+        fn freeBstNode(allocator: std.mem.Allocator, root: ?*Node) void {
             if (root == null) {
                 return;
             }
-            deinit(self, root.?.left);
-            deinit(self, root.?.right);
-            Node.deinit(root, self.allocator); // free memory
+            freeBstNode(allocator, root.?.left);
+            freeBstNode(allocator, root.?.right);
+            Node.deinit(root, allocator);
+        }
+        fn deinit(self: *Self, root: ?*Node) void {
+            if (root == null) {
+                return;
+            }
+            freeBstNode(self.allocator, root);
+            self.root = null; // reseting the root after freeing the memroy
         }
 
-        pub fn printBst(self: Self, root: ?*const Node) void {
+        fn printBst(self: Self, root: ?*const Node) void {
             if (root == null) {
                 return;
             }
             std.debug.print("{},", .{root.?.data});
             printBst(self, root.?.left);
             printBst(self, root.?.right);
+        }
+
+        fn isTreeEmpty(self: Self) bool {
+            return (self.root == null);
+        }
+
+        fn findNode(self: Self, data: T) ?*Node {
+            if (self.isTreeEmpty()) {
+                return null;
+            }
+
+            var temp_node: ?*Node = self.root;
+            while (temp_node != null) {
+                if (data == temp_node.?.data) {
+                    return temp_node;
+                }
+                if (data < temp_node.?.data) {
+                    temp_node = temp_node.?.left;
+                } else {
+                    temp_node = temp_node.?.right;
+                }
+            }
+            return null;
+        }
+
+        fn height(root: ?*Node) i32 {
+            if (root == null) {
+                return -1;
+            } else {
+                const lheight = height(root.left);
+                const rheight = height(root.right);
+                if (lheight > rheight) {
+                    return (lheight + 1);
+                } else {
+                    return (rheight + 1);
+                }
+            }
         }
     };
 }
@@ -89,7 +139,7 @@ pub fn main() !void {
     var gpa = std.heap.DebugAllocator(.{}){};
     const allocator = gpa.allocator();
     const bst = Bst(i32);
-    const number_bst = bst.init(allocator, 25);
+    var number_bst = bst.init(allocator, 25);
     //    const node = number_bst.createNode(3.14);
     number_bst.insertNode(number_bst.createNode(23));
     number_bst.insertNode(number_bst.createNode(14));
@@ -97,7 +147,18 @@ pub fn main() !void {
     number_bst.insertNode(number_bst.createNode(29));
     number_bst.insertNode(number_bst.createNode(24));
     number_bst.insertNode(number_bst.createNode(52));
+    //    std.debug.print("bst: \n", .{});
+    //    number_bst.printBst(number_bst.root);
+    //    number_bst.deinit(number_bst.root);
+    //    std.debug.print("\nfreeing bst: ", .{});
+    //    if (number_bst.isTreeEmpty()) {
+    //        std.debug.print("tree Empty\n", .{});
+    //    }
+    //    std.debug.print("bst: \n", .{});
+    number_bst.insertNode(number_bst.createNode(838));
     number_bst.printBst(number_bst.root);
-    // number_bst.deinit(number_bst.root);
-
+    const found_node = number_bst.findNode(23);
+    if (found_node != null) {
+        std.debug.print("\n{?}", .{found_node});
+    }
 }
